@@ -183,7 +183,7 @@ Messages / SMS forwarding broke on 2026-11-06. **It wasn't the Hackintosh.** On 
 
 ## 11. Repository layout and rules
 
-- Branches: **`RTX-4070S`** (default: 4070 Super EFI), **`AMD-6600XT`** (old main: Sequoia `EFI/` + 6600 XT `EFI-Tahoe/`), **`5070Ti`** (this branch: the 4070S EFI as a base + this knowledge base).
+- Branches: **`RTX-4070S`** (default: 4070 Super EFI), **`AMD-6600XT`** (old main: Sequoia `EFI/` + 6600 XT `EFI-Tahoe/`), **`RTX-5070Ti`** (this branch: the 4070S EFI as a base + this knowledge base).
 - Before every push: redact SystemSerialNumber, MLB, SystemUUID and ROM (including the base64 ROM). Leave out `config.plist.bak*`, `config.plist.before-*`, `._*` and `.DS_Store`.
 - Commit style: `[ update ] Title` with a bulleted body.
 
