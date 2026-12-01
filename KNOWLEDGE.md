@@ -146,6 +146,7 @@ Tested 11-16 while the RTX was out.
 
 - **Works (11-30): the onboard RTL8922AE** (USB `0bda:8922`, port HS10), with RealtekBluetoothFirmware 1.0.2 + BlueToolFixup + BroadTek 0.3.0 **patched** ([patch](scripts/patches/broadtek-0.3.0-setevtmaskpage2.patch)). Chipset shows `THIRD_PARTY_DONGLE`. Devices show up only while in pairing mode (normal). The UB400 is no longer used.
 - Why stock fails: the RTL8922A reports Secure Connections/Ping in features page 2 but leaves Set Event Mask Page 2 (`0x0C63`) out of its supported-commands list (octet 22 = `00`). bluetoothd then fails the init itself (`SetEventMaskPage2 returned STATUS 46`) and crash-loops every ~17 s. The patch sets octet 22 bit 2 in the reply to Read Local Supported Commands (`0x1002`); the chip then accepts the command. Check with `ioreg -l | grep broadtek-evtmask2`, turn off with `-broadtekem2off`.
+- **bluetoothd at ~25 % CPU (12-01), second patch** ([patch](scripts/patches/broadtek-0.3.0-advparams-v2.patch), apply after the first). With the init fixed, bluetoothd starts LE advertising and loops ~140×/s: `failed to start advertising instance 1 with status STATUS 718 . Abort ! Abort ! Abort !`, i.e. LE Set Extended Advertising Enable (`0x2039`) → `0x12`. The sets use a random own address, and bluetoothd never sends `0x2035`; BroadTek's `advaddr` injects it, but only learned the address type from `0x2036`. The RTL8922A lists Set Extended Advertising Parameters v2, so bluetoothd sends `0x207F` instead and nothing was injected (`broadtek-adv-injected = 0`, ~1100 HCI cmds/s). The patch treats `0x207F` like `0x2036` (own address type is at the same offset). Check: `broadtek-adv-injected` > 0, `broadtek-adv-status` without growing `2039` fails, bluetoothd near 0 % CPU. The previous kext is kept as `EFI/OC/Kexts/BroadTek.kext.pre-advv2` on the ESP.
 - NVRAM (`7C436110-AB2A-4BBB-A880-FE41995C9F82`): `bluetoothHostControllerSwitchBehavior = always`, `bluetoothExternalDongleFailed = 00`, `bluetoothInternalControllerInfo = 00…`. All three are also in NVRAM > Delete so OC rewrites them every boot.
 - macOS sets `bluetoothExternalDongleFailed = 01` after any failed start and then ignores the dongle. To reset it without a race:
   ```
@@ -194,5 +195,5 @@ Messages / SMS forwarding broke on 2026-11-06. **It wasn't the Hackintosh.** On 
 1. Test AirDrop and Handoff with the 8922AE (AirPort_RTW89 0.7.1 + BroadTek).
 2. 5070 Ti: verify SBM after the swap, NVENC (Blackwell may differ from AD104), Sidecar/AirPlay, long display sleep, and Terminal.
 3. The `EFI-Tahoe/` folder on this branch still reflects the 4070 Super EFI. Sync it from the live ESP once the 5070 Ti config has settled.
-4. Get the BroadTek Set Event Mask Page 2 patch upstream (FranciumOS-org/BroadTek).
+4. Get both BroadTek patches upstream (FranciumOS-org/BroadTek): Set Event Mask Page 2, and 0x207F in advaddr.
 5. Report the NullMoth `NMXIrq` class clash and the Arrow Lake GuC failure upstream.
