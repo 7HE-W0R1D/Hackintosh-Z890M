@@ -12,7 +12,7 @@ Hackintosh file for my Intel Arrow Lake build.
 | dGPU        | NVIDIA GeForce RTX 4070 Super 12 GB ([NullMoth](https://github.com/nullmoth/nvidia-macos-driver) driver, Metal 3) |
 | MotherBoard | [Z890M AORUS ELITE WIFI7 ICE](https://www.gigabyte.com/Motherboard/Z890M-AORUS-ELITE-WIFI7-ICE/sp) |
 | WiFi        | Realtek® Wi-Fi 7 RTL8922AE (onboard), working with [AirPort_RTW89](https://github.com/FranciumOS-org/Airport_RTW89) |
-| USB BT      | TP-Link UB400 (CSR8510)        |
+| Bluetooth   | Realtek RTL8922AE (onboard, USB `0bda:8922`), with a patched [BroadTek](https://github.com/FranciumOS-org/BroadTek) |
 | Ethernet    | Realtek RTL8125 2.5GbE (LucyRTL8125Ethernet) |
 | Nvme        | Samsung 9100 Pro 1TB           |
 | RAM         | 4800Mhz DDR5 16G x 2           |
@@ -35,16 +35,18 @@ The EFI is in [`EFI-Tahoe`](EFI-Tahoe). Serial number, MLB, UUID and ROM in `con
 - `csr-active-config` = `0x0A43`, plus AMFIPass with `-amfipassbeta`.
 
 ### Wi-Fi: onboard RTL8922AE
-- [AirPort_RTW89](https://github.com/FranciumOS-org/Airport_RTW89) 0.5.0-beta (driver + its `AirPortRTW89Front` plugin, both in Kernel -> Add) on the old Wi-Fi stack: Ventura's `IOSkywalkFamily` + `IO80211FamilyLegacy` from OCLP, with Kernel -> Block for the native `com.apple.iokit.IOSkywalkFamily`.
+- [AirPort_RTW89](https://github.com/FranciumOS-org/Airport_RTW89) 0.7.1-BETA (driver + its `AirPortRTW89Front` plugin, both in Kernel -> Add) on the old Wi-Fi stack: Ventura's `IOSkywalkFamily` + `IO80211FamilyLegacy` from OCLP, with Kernel -> Block for the native `com.apple.iokit.IOSkywalkFamily`.
 - **No root patch needed.** The system volume stays sealed.
 - Also block `com.apple.driver.AppleEthernetRL`. Apple's RTL8125 driver links against the native Skywalk and stops the boot once Skywalk is swapped. LucyRTL8125Ethernet takes over wired Ethernet.
-- Tested: 802.11ac, 5 GHz, 80 MHz, WPA2/WPA3 Personal. No AirDrop / AWDL.
+- 0.7.1, not 0.7.0: 0.7.0 cannot join networks on the RTL8922AE ([#9](https://github.com/FranciumOS-org/AirPort_RTW89/issues/9)).
+- From 0.7 the driver does AirDrop (AWDL). It needs `OwlyAirLinkBridge.kext` (from the driver's PlugIns) and `BroadTek.kext`, both in Kernel -> Add right after Lilu, and the boot-arg `-broadtekp2poff`.
+- Tested: 802.11ac, 5 GHz, 80 MHz, WPA2/WPA3 Personal. AirDrop / Handoff not tested yet.
 
-### Bluetooth: TP-Link UB400
-- `BlueToolFixup.kext` + the UB400 in any mapped USB port. No firmware kext needed.
-- NVRAM (7C436110-AB2A-4BBB-A880-FE41995C9F82): `bluetoothHostControllerSwitchBehavior = always`, `bluetoothExternalDongleFailed = 00`, `bluetoothInternalControllerInfo = 0000...`. All three are also in NVRAM -> Delete, so they are rewritten at every boot. macOS sets `bluetoothExternalDongleFailed` to `01` after one failed start and then ignores the dongle.
-- The onboard RTL8922AE Bluetooth (USB `0bda:8922`) does not work: macOS aborts the controller init at `SetEventMaskPage2` (STATUS 46).
-- Fix initially found in [reddit](https://www.reddit.com/r/hackintosh/comments/1fsvhsj/finally_i_made_my_bluetooth_work_in_sequoia/).
+### Bluetooth: onboard RTL8922AE
+- `RealtekBluetoothFirmware.kext` 1.0.2 (loads the firmware; its original repo is gone) + `BlueToolFixup.kext` + `BroadTek.kext`.
+- Stock macOS cannot start this controller: the RTL8922A uses Set Event Mask Page 2 but leaves it out of its supported-commands list, so `bluetoothd` fails the init by itself (`SetEventMaskPage2 returned STATUS 46`) and then crash-loops.
+- The `BroadTek.kext` here is BroadTek 0.3.0 plus [a small patch](scripts/patches/broadtek-0.3.0-setevtmaskpage2.patch): it sets that command's bit (octet 22, bit 2) in the controller's reply to Read Local Supported Commands. The chip then accepts the command and the init completes. `-broadtekem2off` turns the patch off; `ioreg -l | grep broadtek-evtmask2` shows whether it fired.
+- NVRAM (7C436110-AB2A-4BBB-A880-FE41995C9F82): `bluetoothHostControllerSwitchBehavior = always`, `bluetoothExternalDongleFailed = 00`, `bluetoothInternalControllerInfo = 0000...`. All three are also in NVRAM -> Delete, so they are rewritten at every boot. macOS sets `bluetoothExternalDongleFailed` to `01` after one failed start and then ignores the controller.
 
 ### Audio
 AppleALC with `alcid=11`, plus SimpleHDA.
