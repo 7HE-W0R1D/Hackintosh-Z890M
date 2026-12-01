@@ -16,8 +16,8 @@ Last updated: 2026-11-30. Serial number, MLB, UUID, ROM and MAC addresses are le
 | Previous dGPUs | RX 6600 XT (to 10-26), RTX 4070 Super (10-26 to Nov) | see §4 |
 | iGPU | Intel Arrow Lake Xe (`8086:7D67`) | Does not work (see §5) |
 | Monitor | LG ULTRAGEAR 4K, 180 Hz panel | 5120x2880 HiDPI ("looks like 2560x1440") @ 144 Hz |
-| Wi-Fi | Onboard Realtek RTL8922AE Wi-Fi 7 (`10ec:8922`, RP01) | Works: AirPort_RTW89 0.5.0, no root patch |
-| Bluetooth | TP-Link UB400 USB dongle (CSR8510, `0a12:0001`) | Worked 10-31. Shows **Off** on 11-30 (see §7) |
+| Wi-Fi | Onboard Realtek RTL8922AE Wi-Fi 7 (`10ec:8922`, RP01) | Works: AirPort_RTW89 0.7.1, no root patch |
+| Bluetooth | Onboard RTL8922AE (USB `0bda:8922`, port HS10) | Works since 11-30 with a patched BroadTek (see §7) |
 | Ethernet | Realtek RTL8125 2.5GbE | Works: LucyRTL8125Ethernet |
 | Audio | Realtek ALC897 (HDA `8086:7f50`) | Works: AppleALC `alcid=11` + SimpleHDA |
 | Storage | Samsung 9100 Pro 1 TB NVMe (+ HighPoint RAID kexts in /L/E) | Works |
@@ -28,7 +28,7 @@ Last updated: 2026-11-30. Serial number, MLB, UUID, ROM and MAC addresses are le
 
 ### Kexts loaded right now (third-party)
 
-From the EFI: Lilu 1.7.2, NVWebKitFixup 0.2.0, RestrictEvents 1.1.6, AppleALC 1.9.7, SimpleHDA 1.0.0, BlueToolFixup 2.7.2, AMFIPass 1.4.1, CpuTopologyRebuild 2.0.2, VirtualSMC / SMCProcessor / SMCSuperIO 1.3.7, USBToolBox 1.2.0, LucyRTL8125Ethernet 1.2.3, AirPort_RTW89 + AirPortRTW89Front 0.5.0, RealtekBluetoothFirmware 1.0.2. The old Wi-Fi stack is also active: IOSkywalkFamily + IO80211FamilyLegacy.
+From the EFI: Lilu 1.7.2, NVWebKitFixup 0.2.0, RestrictEvents 1.1.6, AppleALC 1.9.7, SimpleHDA 1.0.0, BlueToolFixup 2.7.2, AMFIPass 1.4.1, CpuTopologyRebuild 2.0.2, VirtualSMC / SMCProcessor / SMCSuperIO 1.3.7, USBToolBox 1.2.0, LucyRTL8125Ethernet 1.2.3, AirPort_RTW89 + AirPortRTW89Front 0.7.1, OwlyAirLinkBridge 0.1.0, BroadTek 0.3.0 (patched, see §7), RealtekBluetoothFirmware 1.0.2. The old Wi-Fi stack is also active: IOSkywalkFamily + IO80211FamilyLegacy.
 
 From /Library/Extensions (AuxKC): NullMoth NVRM / NVRMFB / NVAccel / NVRMAGDC 3.0, NMXAudio 1.0.0, HighPoint RR/IOP. NMXGPU / NMXAccel are on disk but don't load usefully (see §5).
 
@@ -69,12 +69,12 @@ Leftovers from OpCore-Simplify: 6 ACPI patches applied to all tables without the
 
 On the internal EFI since 2026-10-31.
 
-- Driver: [FranciumOS-org/Airport_RTW89](https://github.com/FranciumOS-org/Airport_RTW89) **0.5.0-beta**, `AirPort_RTW89.kext` + plugin `AirPortRTW89Front.kext` (two Kernel > Add entries, MinKernel 23.0.0).
-- Kernel > Add order: IOSkywalkFamily → IO80211FamilyLegacy → AMFIPass → AirPort_RTW89 → AirPortRTW89Front.
+- Driver: [FranciumOS-org/Airport_RTW89](https://github.com/FranciumOS-org/Airport_RTW89) **0.7.1-BETA** (since 11-30; 0.7.0 can't join on the 8922AE), `AirPort_RTW89.kext` + plugin `AirPortRTW89Front.kext` (two Kernel > Add entries, MinKernel 23.0.0).
+- Kernel > Add order, right after Lilu: BroadTek → OwlyAirLinkBridge → IOSkywalkFamily → IO80211FamilyLegacy → AMFIPass → AirPort_RTW89 → AirPortRTW89Front. Boot-arg `-broadtekp2poff`.
 - Kernel > Block: `com.apple.iokit.IOSkywalkFamily` (Exclude) **and `com.apple.driver.AppleEthernetRL` (Exclude)**.
 - **No root patch and no IO80211FamilyLegacy binary patch needed.** The system volume stays sealed.
 - Result: 802.11ac, 5 GHz, 80 MHz, WPA2/WPA3 Personal, -63 dBm, link 216 Mb/s, about 94/27 Mb/s (limited by the ISP line).
-- **No AWDL** (there's no `awdl0`), so no AirDrop, wireless Sidecar or Universal Control.
+- AWDL/AirDrop is on by default from 0.7 (`-owlyeb1off` turns it off). Not tested here yet.
 - Alternative: achcyano/AirportRTW89 v1.0.0, the same lineage. It needs a 3-patch IO80211FamilyLegacy Kernel > Patch set and was only tested on Sequoia. Never booted here. Both drivers match `8922`, so enable only one.
 - Caveats: there's a credit dispute (issues #1/#3), and #6 says the release binaries don't match the source.
 
@@ -144,14 +144,14 @@ Tested 11-16 while the RTX was out.
 
 ## 7. Bluetooth
 
-- **Works (10-31): TP-Link UB400** (CSR8510) through macOS's third-party dongle path. Needs only BlueToolFixup. Chipset shows `THIRD_PARTY_DONGLE`. No AirDrop/Handoff.
+- **Works (11-30): the onboard RTL8922AE** (USB `0bda:8922`, port HS10), with RealtekBluetoothFirmware 1.0.2 + BlueToolFixup + BroadTek 0.3.0 **patched** ([patch](scripts/patches/broadtek-0.3.0-setevtmaskpage2.patch)). Chipset shows `THIRD_PARTY_DONGLE`. Devices show up only while in pairing mode (normal). The UB400 is no longer used.
+- Why stock fails: the RTL8922A reports Secure Connections/Ping in features page 2 but leaves Set Event Mask Page 2 (`0x0C63`) out of its supported-commands list (octet 22 = `00`). bluetoothd then fails the init itself (`SetEventMaskPage2 returned STATUS 46`) and crash-loops every ~17 s. The patch sets octet 22 bit 2 in the reply to Read Local Supported Commands (`0x1002`); the chip then accepts the command. Check with `ioreg -l | grep broadtek-evtmask2`, turn off with `-broadtekem2off`.
 - NVRAM (`7C436110-AB2A-4BBB-A880-FE41995C9F82`): `bluetoothHostControllerSwitchBehavior = always`, `bluetoothExternalDongleFailed = 00`, `bluetoothInternalControllerInfo = 00…`. All three are also in NVRAM > Delete so OC rewrites them every boot.
 - macOS sets `bluetoothExternalDongleFailed = 01` after any failed start and then ignores the dongle. To reset it without a race:
   ```
   sudo sh -c 'pkill -STOP bluetoothd; nvram 7C436110-AB2A-4BBB-A880-FE41995C9F82:bluetoothExternalDongleFailed=%00; pkill -9 bluetoothd'
   ```
-- **The onboard RTL8922AE Bluetooth (USB `0bda:8922`, port HS10) doesn't work.** RealtekBluetoothFirmware loads the firmware, but bluetoothd's HCI init fails at `SetEventMaskPage2` (STATUS 46). Fixing it needs in-memory bluetoothd patches that only exist for Sequoia 24H232. bluetoothd may also pick this radio over the UB400. If that happens, remove HS10 from the USB map (macOS only).
-- **State on 2026-11-30:** Bluetooth shows Off (BCM_4350C2 placeholder), `bluetoothExternalDongleFailed = 01`, and RealtekBluetoothFirmware is loaded from the EFI. bluetoothd most likely tried the Realtek radio and failed. To restore: disable RealtekBluetoothFirmware and/or unmap HS10, then reset the flag as above.
+- Coex: Wi-Fi on 2.4 GHz shares the antenna with Bluetooth. `sudo rtw89ctl coex` (from the AirPort_RTW89 tools zip) on 11-30 showed `BT_FW_coex:8 (Mismatch, desired:9)`; pairing still works.
 
 ---
 
@@ -191,8 +191,8 @@ Messages / SMS forwarding broke on 2026-11-06. **It wasn't the Hackintosh.** On 
 
 ## 12. Open items
 
-1. Bluetooth is off again (see §7).
+1. Test AirDrop and Handoff with the 8922AE (AirPort_RTW89 0.7.1 + BroadTek).
 2. 5070 Ti: verify SBM after the swap, NVENC (Blackwell may differ from AD104), Sidecar/AirPlay, long display sleep, and Terminal.
 3. The `EFI-Tahoe/` folder on this branch still reflects the 4070 Super EFI. Sync it from the live ESP once the 5070 Ti config has settled.
-4. Watch FranciumOS Airport_RTW89 releases (AWDL would unlock AirDrop/Sidecar).
+4. Get the BroadTek Set Event Mask Page 2 patch upstream (FranciumOS-org/BroadTek).
 5. Report the NullMoth `NMXIrq` class clash and the Arrow Lake GuC failure upstream.
