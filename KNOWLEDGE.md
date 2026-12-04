@@ -197,3 +197,4 @@ Messages / SMS forwarding broke on 2026-11-06. **It wasn't the Hackintosh.** On 
 3. The `EFI-Tahoe/` folder on this branch still reflects the 4070 Super EFI. Sync it from the live ESP once the 5070 Ti config has settled.
 4. Get both BroadTek patches upstream (FranciumOS-org/BroadTek): Set Event Mask Page 2, and 0x207F in advaddr.
 5. Report the NullMoth `NMXIrq` class clash and the Arrow Lake GuC failure upstream.
+6. Test Ollama / llama.cpp GPU inference on the 5070 Ti under NullMoth Metal. Check whether Ollama's Intel-Mac build uses the GPU at all; if not, build llama.cpp with Metal and see whether ggml's Metal kernels survive the AIR → SPIR-V → NVK path. First target: a small model, then `qwen4:35b-a3b-q4_K_M` (37 GB, so 16 GB VRAM + 32 GB RAM is tight; keep `num_ctx` at 16–32K). The MLX/nvfp4 tags are Apple Silicon only.
